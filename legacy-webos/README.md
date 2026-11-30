@@ -215,13 +215,13 @@ real TVs are still needed. Result (inventory 0.10.0, Oct 2026):
 | webOS | Missing on that firmware | Widevine CDM | Outlook |
 | --- | --- | --- | --- |
 | 26 (11.2) | nothing | 17.1 | LG's own target |
-| 22-25 (7.4-10.2) | nothing | 16.4 / 17.1 | should work as is (CDM 17 untested) |
+| 22-25 (7.4-10.2) | nothing | 16.4 / 17.1 | runs in the emulator (CDM 17 untested) |
 | 6 (6.4) | nothing | 16.3 | verified on 6.5.3 |
-| 5 (5.3.1) | nothing (`NDL_MediaSetPlayer` shimmed: single player) | 15.1 | likely works |
-| 4 (4.4.2, 4.10) | nothing with `COMPAT_WEBOS4=1` (see below); without it `libsystemd.so.0`, `libcurl.so.4` and the `wl_webos_foreign` protocol | -, 14.0 | starts on paper; no video placement; untested on a TV |
-| 3 (3.4, 3.9) | nothing with `COMPAT_WEBOS3=1` (see below); without it as webOS 4, plus older Luna C++, i18n and pbnjson APIs, Wayland < 1.10, no `libudev.so.1`/libwebp | - | starts on paper; no video placement; untested on a TV |
-| 2 (2.2) | with `COMPAT_WEBOS3=1`: nothing for apps without media plugins. Media and image plugins use pbnjson's C++ API, and webOS 2's pbnjson 2.9 predates `JResult`, so its `JValue` has another layout: they need a newer pbnjson bundled (not done) | - | core app starts on paper; untested on a TV |
-| 1 (1.2, 1.4) | with `COMPAT_WEBOS3=1` also older Luna, PmLog and Wayland APIs and more webOS protocols | - | highest risk |
+| 5 (5.3.1) | nothing (`NDL_MediaSetPlayer` shimmed: single player) | 15.1 | runs in the emulator (5.6.2) |
+| 4 (4.4.2, 4.10) | nothing with `COMPAT_WEBOS4=1` (see below); without it `libsystemd.so.0`, `libcurl.so.4` and the `wl_webos_foreign` protocol | -, 14.0 | runs in the emulator except video (crash, see below); untested on a TV |
+| 3 (3.4, 3.9) | nothing with `COMPAT_WEBOS3=1` (see below); without it as webOS 4, plus older Luna C++, i18n and pbnjson APIs, Wayland < 1.10, no `libudev.so.1`/libwebp | - | runs in the emulator except video and two plugins (see below); untested on a TV |
+| 2 (2.2) | with `COMPAT_WEBOS3=1`: nothing for apps without media plugins. Media and image plugins use pbnjson's C++ API, and webOS 2's pbnjson 2.9 predates `JResult`, so its `JValue` has another layout: they need a newer pbnjson bundled (not done) | - | hangs at startup in the emulator (see below) |
+| 1 (1.2, 1.4) | with `COMPAT_WEBOS3=1` also older Luna, PmLog and Wayland APIs and more webOS protocols | - | does not start in the emulator: `LSCallCancelNotificationAdd` missing |
 
 ```sh
 tools/fw-compat-check.py --db <fw-symbols data dir> build/webos/arm/release/bundle/lib/*.so
@@ -234,7 +234,7 @@ app and requires webOS 5 and newer for normal packages, 4.4 to 6 for
 bundled libraries from `lib/compat` too (not glibc or the C++ runtime): what
 they export counts as available, and their own imports are checked.
 
-### webOS 4 (opt-in, untested on a TV)
+### webOS 4 (opt-in, runs in the emulator, untested on a TV)
 
 webOS 4 firmware lacks three things every app needs: `libsystemd.so.0` (LG's
 media library runs an `sd_event` loop), `libcurl.so.4` (curl is there, but as
@@ -260,11 +260,13 @@ tools/fw-compat-check.py --db <data dir> --webos4 <stage>/<main> <stage>/lib/*.s
 The firmware check passes for webOS 4.4, 4.10, 5.3 and 6.4, for every test
 app (CI checks this on each change: `.github/workflows/fw-compat.yml`). The package does
 **not** suit webOS 7 and newer, which have no `libcurl.so.5`; build those
-without the switch. Video placement cannot work on webOS 4 this way (no
-exported windows); the rest of the app should. Bundled `libsystemd` (systemd
-257) on a webOS 4 kernel is the main unknown until someone runs it on a TV.
+without the switch. In the emulator (webOS 4.4.3 and 4.10.2, see "Emulator
+results") every test app passes except video: creating a video player crashes
+the app, because the compositor offers no `wl_webos_foreign` (no exported
+windows). Bundled `libsystemd` (systemd 257) on a real webOS 4 kernel is still
+unchecked: the emulator runs a newer kernel.
 
-### webOS 3 (opt-in, untested on a TV)
+### webOS 3 (opt-in, runs in the emulator, untested on a TV)
 
 `COMPAT_WEBOS3=1` includes everything `COMPAT_WEBOS4=1` adds, plus:
 
@@ -299,9 +301,69 @@ bundled libraries loaded, and input_test works with `compat-wl-track-versions`
 4.10, 5.3 and 6.4, for every test app, and for webOS 2.2 for the apps without media or image
 plugins (compat_test, input_test) (CI). The package suits webOS 2-6 only (as
 `COMPAT_WEBOS4=1`, not webOS 7+).
-Like webOS 4, there is no video placement. Unknowns until it runs on a TV:
-the 3.x kernels and GPU drivers, and whether webOS 3's compositor accepts
-the shell and input protocols LG's embedder uses.
+In the emulator (webOS 3.4.3 and 3.9.3) the app starts and draws, and the
+compositor accepts the shell and input protocols LG's embedder uses (remote
+keys and Back work). Video crashes as on webOS 4, and webos_app_manager and
+url_launcher fail (see "Emulator results"). The 3.x kernels and GPU drivers
+are still unchecked. On webOS 2.2 the package hangs at startup and on 1.4 it
+does not start.
+
+## Emulator results (Beanjar, all releases)
+
+The test apps (`tests/`, legacy-v0.2.0, Impeller and dual surface on) were run
+on 14 [Beanjar](https://beanjar.webosbrew.org/) virtual TVs, webOS 1.4 to
+11.2, on 2026-11-30. Beanjar runs LG's own firmware in QEMU, on its
+own Linux 6.18 kernel, with stand-ins for the TV's media, GPU and remote
+hardware. That tests everything that comes from the
+firmware (libraries, Luna services, the compositor, the jailer) but not the
+TV's own kernel or GPU driver, so a real TV is still the final check. Each app
+was installed with `ares-install` and launched through the application
+manager. Numbers are each app's own PASS counts.
+
+| webOS | Package | compat_test | plugins_test | video_test | soloud_test | input_test |
+| --- | --- | --- | --- | --- | --- | --- |
+| 11.2, 10.3.1, 9.2.4 | normal | 14/14 | 14/15 | 2/2 | 20/21 | keys, Back |
+| 8.3.0, 7.4.0 | normal | 14/14 | 14/15 | 2/2 | 21/21 | keys, Back |
+| 6.5.3 (two boards) | normal | 14/14 | 14/15 (o20n) | 2/2 (k7lp) | 21/21 | keys, Back |
+| 5.6.2 | normal | 14/14 | 15/15 | 2/2 | 21/21 | keys, Back |
+| 4.10.2, 4.4.3 | `COMPAT_WEBOS4=1` | 14/14 | 14/15 | crash | 20-21/21 | keys, Back |
+| 3.9.3, 3.4.3 | `COMPAT_WEBOS3=1` | 14/14 | 12-13/15 | crash | 20-21/21 | keys, Back |
+| 2.2.3 | `COMPAT_WEBOS3=1` | hangs at startup | | | | |
+| 1.4.0 | `COMPAT_WEBOS3=1` | does not start | | | | |
+
+The failures that are the emulator's, not the package's:
+
+- **drm_test**: Beanjar's media stand-ins play progressive MP4 but no DASH
+  or HLS, so every stream fails, clear ones included. DRM can't be judged there.
+- **audioplayers.play** (plugins_test, network MP3): fails on most boards'
+  audio stand-in (position stays at 0); passes on 5.6.2, 3.4.3 and the real
+  webOS 6.5.3 TV.
+- **soloud_test `url.wav`**: samplelib.com serves the 3.3 MB file in about
+  8.5 s, near the timeout; 5 of 12 runs timed out. Use local media
+  (`MEDIA_BASE`, `tools/media-server.sh`).
+- **video_test on the o20n board**: that board has no media stand-in; the
+  same release on the k7lp board plays.
+
+What the runs found in the packages:
+
+- **The normal package does not start on webOS 3 and 4** (exit 127,
+  `libsystemd.so.0` missing) and shows the user nothing: build those TVs'
+  packages with the switches below.
+- **Video crashes on webOS 3 and 4.** Creating any video player
+  (video_player, video_player_drm) ends in SIGSEGV. From a core dump:
+  `flutter::ExportedWindowsPlugin::Create` (libflutter_webos_media) calls
+  `wl_proxy_get_version` on its `wl_webos_foreign` proxy, which is NULL
+  because these compositors do not offer the global. The descriptions in
+  `libwebos-foreign-compat.so` only let the app load.
+- **webos_app_manager and url_launcher fail on webOS 3**:
+  `com.webos.service.applicationmanager` does not exist there (the service is
+  `com.webos.applicationManager`), and `launchUrl` returns false.
+- **webOS 2.2**: every library loads, then the only thread waits on a futex
+  forever, before the shim's constructor runs (no `compat.log`).
+- **webOS 1.4**: `libflutter_webos_media.so: undefined symbol:
+  LSCallCancelNotificationAdd`.
+- After a failed `initialize`, video_player still sends `setLooping` and
+  `pause`, which throw an uncaught `PlatformException(Player not found)`.
 
 ## Tools
 
@@ -389,10 +451,10 @@ the frame-timing scenes (`tools/perf-variant.sh` sets it).
   `DeviceInfoPlugin().deviceInfo` casts to `LinuxDeviceInfo` and throws.
 - `PlatformDispatcher.displays.first.refreshRate` reports 16666 (the embedder
   passes the frame period in microseconds).
-- Only webOS 6.5.3 has been tested. webOS 4 and webOS 3 support
-  (`COMPAT_WEBOS4=1`, `COMPAT_WEBOS3=1`) is checked only against firmware
-  symbol data. webOS 1 and 2 need more work (older Wayland, glib and Luna
-  APIs; older kernels and GPU drivers).
+- Only webOS 6.5.3 has been tested on a TV. webOS 3.4 to 11.2 were run in
+  the Beanjar emulator (see "Emulator results"); on webOS 3 and 4 video
+  players crash the app and, on webOS 3, webos_app_manager and url_launcher
+  fail. webOS 1 and 2 do not run yet.
 
 ## Licensing
 

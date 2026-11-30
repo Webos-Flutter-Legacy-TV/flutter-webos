@@ -7,6 +7,14 @@ tag on both.
 
 ## Unreleased
 
+- Every test app run on 14 Beanjar virtual TVs, webOS 1.4 to 11.2 (README,
+  "Emulator results"). Normal packages pass on webOS 5.6.2 to 11.2;
+  `COMPAT_WEBOS4=1` packages on webOS 4.4.3 and 4.10.2 and `COMPAT_WEBOS3=1`
+  packages on webOS 3.4.3 and 3.9.3 start, draw and pass everything except
+  video. Found: video players crash on webOS 3 and 4 (`ExportedWindowsPlugin`
+  uses a NULL `wl_webos_foreign` proxy); webos_app_manager and url_launcher
+  use a service name webOS 3 lacks; webOS 2.2 hangs during library
+  initialisation; webOS 1.4 lacks `LSCallCancelNotificationAdd`.
 - Magic Remote pointer, clicks and wheel now reach Flutter apps on webOS 6.
   The compositor offers several unnamed `wl_seat`s and LG's embedder listened
   on the first seat's pointer only (the USB mouse seat), while the remote's

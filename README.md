@@ -3,7 +3,8 @@
 **Run Flutter apps on older LG webOS TVs.** This is the Webos-Flutter-Legacy-TV
 edition of `flutter-webos`: LG's CLI, which targets webOS 26 only, plus
 [`legacy-webos/`](legacy-webos/), which repackages the same build so it runs on
-older TV releases. Verified on webOS 6.5.3.
+older TV releases. Verified on a webOS 6.5.3 TV, and run in the Beanjar emulator
+on webOS 3.4 to 11.2 (on webOS 3 and 4 without video for now).
 
 **Website:** https://webos-flutter-legacy-tv.github.io
 
