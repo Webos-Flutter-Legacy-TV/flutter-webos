@@ -331,18 +331,28 @@ manager. Numbers are each app's own PASS counts.
 | 2.2.3 | `COMPAT_WEBOS3=1` | hangs at startup | | | | |
 | 1.4.0 | `COMPAT_WEBOS3=1` | does not start | | | | |
 
-The failures that are the emulator's, not the package's:
+The failures that are the emulator's, not the package's (each re-run by
+hand with the shim's media logging, `compat-log-ndl` and `compat-log-pmlog`):
 
-- **drm_test**: Beanjar's media stand-ins play progressive MP4 but no DASH
-  or HLS, so every stream fails, clear ones included. DRM can't be judged there.
-- **audioplayers.play** (plugins_test, network MP3): fails on most boards'
-  audio stand-in (position stays at 0); passes on 5.6.2, 3.4.3 and the real
-  webOS 6.5.3 TV.
-- **soloud_test `url.wav`**: samplelib.com serves the 3.3 MB file in about
-  8.5 s, near the timeout; 5 of 12 runs timed out. Use local media
-  (`MEDIA_BASE`, `tools/media-server.sh`).
-- **video_test on the o20n board**: that board has no media stand-in; the
-  same release on the k7lp board plays.
+- **One video player per boot.** In Beanjar only the first media player
+  after a VM boot works. Later players fail with `"fail to create AVProxy"`
+  (NDL error 104) or get no events at all, until the VM restarts; closing
+  the app or restarting `umediaserver` does not help. Run one player per
+  boot when testing there (`drm_test` reads one case from `drm_case.txt`).
+- **drm_test**: each case on a fresh boot (webOS 9.2.4): clear DASH
+  (`clear_dash`, `clear_dash_akamai`), clear HLS (`clear_hls`) and
+  `l1clear_hevc_hdr` play. Widevine cases get no answer from the media
+  layer (no Widevine in the emulator). The `l1local_*` cases need
+  `tools/media-server.sh`.
+- **audioplayers.play** (plugins_test, network MP3): fails with position 0
+  on most boards. On webOS 9.2.4 the media stand-in answers
+  `"Audio Codec Not Supported"` (NDL error 200), while progressive MP4 with
+  AAC plays. Passes on 5.6.2, 3.4.3 and the real webOS 6.5.3 TV. On the k7lp
+  board the MP3 loads (19.2 s, stereo) and is unloaded 0.3 s later without a
+  `playing` or `error` event; not explained yet.
+- **video_test on the o20n board**: the first player after a fresh boot gets
+  `"Playing error"` (NDL error 100) before any data: that board has no
+  working media stand-in. The same release on the k7lp board plays.
 
 What the runs found in the packages:
 
@@ -364,6 +374,18 @@ What the runs found in the packages:
   LSCallCancelNotificationAdd`.
 - After a failed `initialize`, video_player still sends `setLooping` and
   `pause`, which throw an uncaught `PlatformException(Player not found)`.
+- **audioplayers_soloud gives up on downloads after 10 s.**
+  `webos/http.cc` sets `CURLOPT_TIMEOUT_MS` to 10 s for the whole transfer
+  (`NETWORK_TIMEOUT_MS`), and a 2 s connect timeout. From the emulated TV
+  samplelib.com's 3.3 MB `sample-15s.wav` took 10.2 to 12.5 s (first byte
+  after 4 to 6.7 s), so `url.wav` fails with `PlatformException(28, Timeout
+  was reached)` on 5 of 12 runs. Any larger file on a slower connection
+  fails the same way on a real TV. A stall timeout (no data for N seconds)
+  would fit better than a total one.
+- **audioplayers_webos does not report media errors.** When NDL sends
+  `error` (here `"Audio Codec Not Supported"`), the player stays
+  `PlayerState.playing` at position 0 and nothing reaches `onLog`, so the
+  app cannot tell the sound failed.
 
 ## Tools
 
@@ -455,6 +477,10 @@ the frame-timing scenes (`tools/perf-variant.sh` sets it).
   the Beanjar emulator (see "Emulator results"); on webOS 3 and 4 video
   players crash the app and, on webOS 3, webos_app_manager and url_launcher
   fail. webOS 1 and 2 do not run yet.
+- **audioplayers_soloud** stops any URL download after 10 s in total, so
+  larger files on slower connections fail with `Timeout was reached`.
+- **audioplayers** (audioplayers_webos) does not report media errors: on an
+  unsupported file the player stays `playing` at position 0.
 
 ## Licensing
 

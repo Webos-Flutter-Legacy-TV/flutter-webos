@@ -15,6 +15,12 @@ tag on both.
   uses a NULL `wl_webos_foreign` proxy); webos_app_manager and url_launcher
   use a service name webOS 3 lacks; webOS 2.2 hangs during library
   initialisation; webOS 1.4 lacks `LSCallCancelNotificationAdd`.
+- Emulator results corrected after re-running each failure by hand: clear
+  DASH and HLS play in Beanjar (one player per VM boot); the network MP3
+  failure is the emulator's missing MP3 decoder. Found two plugin issues:
+  audioplayers_soloud stops any download after 10 s in total, and
+  audioplayers_webos does not report NDL `error` events (the player stays
+  `playing`).
 - Magic Remote pointer, clicks and wheel now reach Flutter apps on webOS 6.
   The compositor offers several unnamed `wl_seat`s and LG's embedder listened
   on the first seat's pointer only (the USB mouse seat), while the remote's
