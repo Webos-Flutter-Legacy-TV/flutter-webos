@@ -25,7 +25,7 @@ DASH=(-f dash -seg_duration 2 -use_template 1 -dash_segment_type mp4
 make() {  # <name> <ffmpeg output args...>
   local name="$1"; shift
   [ -s "$OUT/$name/manifest.mpd" ] && { echo "  $name (kept)"; return 0; }
-  rm -rf "$OUT/$name"; mkdir -p "$OUT/$name"
+  rm -rf "${OUT:?}/${name:?}"; mkdir -p "$OUT/$name"
   echo "  $name"
   ffmpeg -hide_banner -loglevel error -y "${SRC[@]}" "$@" "$OUT/$name/manifest.mpd"
 }
